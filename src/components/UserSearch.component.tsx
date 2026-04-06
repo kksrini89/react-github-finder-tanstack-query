@@ -2,10 +2,12 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import UserCard from "./UserCard.component";
 import { fetchGithubUser } from "../api/github";
+import RecentSearches from "./RecentSearches.component";
 
 const UserSearch = () => {
   const [username, setUsername] = useState("");
   const [submittedUsername, setSubmittedUsername] = useState("");
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
 
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ["users", submittedUsername],
@@ -15,7 +17,16 @@ const UserSearch = () => {
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setSubmittedUsername(username.trim());
+    const trimmedUsername = username.trim();
+    if (!trimmedUsername) return;
+    setSubmittedUsername(trimmedUsername);
+    setRecentSearches((prev) => {
+      const updatedSearches = [
+        trimmedUsername,
+        ...prev.filter((u) => u !== trimmedUsername),
+      ];
+      return updatedSearches.slice(0, 5);
+    });
   };
 
   return (
@@ -34,6 +45,15 @@ const UserSearch = () => {
       {isError && <p className="status error">{error?.message}</p>}
 
       {data && <UserCard user={data} />}
+      {recentSearches.length > 0 && (
+        <RecentSearches
+          users={recentSearches}
+          onSelect={(username) => {
+            setUsername(username);
+            setSubmittedUsername(username);
+          }}
+        />
+      )}
     </>
   );
 };
