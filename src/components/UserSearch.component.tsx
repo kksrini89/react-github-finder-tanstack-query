@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import UserCard from "./UserCard.component";
+import { fetchGithubUser } from "../api/github";
 
 const UserSearch = () => {
   const [username, setUsername] = useState("");
@@ -7,18 +9,7 @@ const UserSearch = () => {
 
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ["users", submittedUsername],
-    queryFn: async () => {
-      const res = await fetch(
-        `${import.meta.env.VITE_GITHUB_API_URL}/users/${submittedUsername}`,
-      );
-      if (!res.ok) {
-        throw new Error(`Failed to fetch user data: ${res.status}`);
-      }
-
-      const data = await res.json();
-      console.log(data);
-      return data;
-    },
+    queryFn: () => fetchGithubUser(submittedUsername),
     enabled: !!submittedUsername,
   });
 
@@ -39,6 +30,10 @@ const UserSearch = () => {
         />
         <button type="submit">Search</button>
       </form>
+      {isLoading && <p className="status">Loading...</p>}
+      {isError && <p className="status error">{error?.message}</p>}
+
+      {data && <UserCard user={data} />}
     </>
   );
 };
