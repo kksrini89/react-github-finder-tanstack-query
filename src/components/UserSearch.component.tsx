@@ -4,7 +4,7 @@ import { useDebounce } from 'use-debounce';
 import UserCard from "./UserCard.component";
 import { fetchGithubUser, searchGithubUser } from "../api/github";
 import RecentSearches from "./RecentSearches.component";
-import type { GithubUser } from "../types";
+import UserSuggestions from "./UserSuggestions.component";
 
 const UserSearch = () => {
   const [username, setUsername] = useState("");
@@ -68,22 +68,24 @@ const UserSearch = () => {
 
           {
             showSuggestions && suggestions?.length > 0 && (
-              <ul className="suggestions">
-                { suggestions.slice(0,5).map((user: GithubUser) => (
-                    <li key={user.login} onClick={(e) => {
-                      setShowSuggestions(false);
-                      setUsername(user.login);
-                      if(submittedUsername !== user.login) {
-                        setSubmittedUsername(user.login);
-                      } else {
-                        refetch();
-                      }
-                    }}>
-                      <img src={user.avatar_url} alt={user.login} className="avatar-xs"/>
-                      {user.login}
-                    </li>))
+              <UserSuggestions suggestions={suggestions} show={showSuggestions} onSelect={(userLogin: string) => {
+                setShowSuggestions(false);
+                setUsername(userLogin);
+                if(userLogin !== submittedUsername) {
+                  setSubmittedUsername(userLogin);
+                } else {
+                  refetch();
                 }
-              </ul>
+
+                // also add to recent searches if not already present
+                setRecentSearches((prev) => {
+                  const updatedSearches = [
+                    userLogin,
+                    ...prev.filter((u) => u !== userLogin),
+                  ];
+                  return updatedSearches.slice(0, 5);
+                });
+              }}/>
             )
           }
 
