@@ -1,8 +1,10 @@
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useDebounce } from 'use-debounce';
 import UserCard from "./UserCard.component";
-import { fetchGithubUser } from "../api/github";
+import { fetchGithubUser, searchGithubUser } from "../api/github";
 import RecentSearches from "./RecentSearches.component";
+import type { GithubUser } from "../types";
 
 const UserSearch = () => {
   const [username, setUsername] = useState("");
@@ -11,11 +13,21 @@ const UserSearch = () => {
     const storedSearches = localStorage.getItem('recentSearches');
     return storedSearches ? JSON.parse(storedSearches) : [];
   });
+  const [debouncedUsername] = useDebounce(username, 300);
+  const [showSuggestions, setShowSuggestions] = useState(false);
 
-  const { data, isLoading, isError, error } = useQuery({
+  // query to fetch for the specific github user
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["users", submittedUsername],
     queryFn: () => fetchGithubUser(submittedUsername),
     enabled: !!submittedUsername,
+  });
+
+  // query to fetch suggestions based on the current input
+  const { data: suggestions } = useQuery({
+    queryKey: ['github-user-suggestions', debouncedUsername],
+    queryFn: () => searchGithubUser(debouncedUsername),
+    enabled: debouncedUsername?.length > 1,
   });
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
@@ -23,6 +35,7 @@ const UserSearch = () => {
     const trimmedUsername = username.trim();
     if (!trimmedUsername) return;
     setSubmittedUsername(trimmedUsername);
+    setUsername("");
     setRecentSearches((prev) => {
       const updatedSearches = [
         trimmedUsername,
@@ -40,13 +53,41 @@ const UserSearch = () => {
   return (
     <>
       <form onSubmit={handleSubmit} className="form">
-        <input
-          id="usernameId"
-          type="text"
-          placeholder="Enter Github UserName..."
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
-        />
+        <div className="dropdown-wrapper">
+          <input
+            id="usernameId"
+            type="text"
+            placeholder="Enter Github UserName..."
+            value={username}
+            onChange={(e) => {
+              const value = e.target.value;
+              setUsername(e.target.value);
+              setShowSuggestions(value.trim().length > 1);
+            }}
+          />
+
+          {
+            showSuggestions && suggestions?.length > 0 && (
+              <ul className="suggestions">
+                { suggestions.slice(0,5).map((user: GithubUser) => (
+                    <li key={user.login} onClick={(e) => {
+                      setShowSuggestions(false);
+                      setUsername(user.login);
+                      if(submittedUsername !== user.login) {
+                        setSubmittedUsername(user.login);
+                      } else {
+                        refetch();
+                      }
+                    }}>
+                      <img src={user.avatar_url} alt={user.login} className="avatar-xs"/>
+                      {user.login}
+                    </li>))
+                }
+              </ul>
+            )
+          }
+
+        </div>
         <button type="submit">Search</button>
       </form>
       {isLoading && <p className="status">Loading...</p>}
