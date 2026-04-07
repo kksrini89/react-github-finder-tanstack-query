@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import UserCard from "./UserCard.component";
 import { fetchGithubUser } from "../api/github";
@@ -7,7 +7,10 @@ import RecentSearches from "./RecentSearches.component";
 const UserSearch = () => {
   const [username, setUsername] = useState("");
   const [submittedUsername, setSubmittedUsername] = useState("");
-  const [recentSearches, setRecentSearches] = useState<string[]>([]);
+  const [recentSearches, setRecentSearches] = useState<string[]>(() => {
+    const storedSearches = localStorage.getItem('recentSearches');
+    return storedSearches ? JSON.parse(storedSearches) : [];
+  });
 
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ["users", submittedUsername],
@@ -28,6 +31,11 @@ const UserSearch = () => {
       return updatedSearches.slice(0, 5);
     });
   };
+
+  // Load recent searches from localStorage on component mount
+  useEffect(() => {
+    localStorage.setItem('recentSearches', JSON.stringify(recentSearches));
+  }, [recentSearches]);
 
   return (
     <>
